@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Real-Time Feature Extraction Pipeline — Raspberry Pi Anomaly Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="header-glow"></div>
+    <div class="header-content">
+      <div class="header-badge">RESEARCH VISUALIZATION</div>
+      <h1>Real-Time Network Feature Extraction</h1>
+      <p class="subtitle">Raspberry Pi–Based Anomaly Detection System &mdash; 28-Feature Pipeline</p>
+    </div>
+  </header>
+
+  <!-- Section 1: Architecture Overview -->
+  <section class="section" id="architecture">
+    <h2 class="section-title"><span class="section-num">01</span> System Architecture</h2>
+    <div class="arch-pipeline">
+      <div class="arch-node" id="node-network">
+        <div class="arch-icon">🌐</div>
+        <div class="arch-label">Network<br>Traffic</div>
+        <div class="arch-desc">Raw TCP/UDP packets on eth0/wlan0</div>
+      </div>
+      <div class="arch-arrow"><div class="arrow-particle"></div></div>
+      <div class="arch-node highlight" id="node-rpi">
+        <div class="arch-icon">🍓</div>
+        <div class="arch-label">Raspberry Pi<br>Agent</div>
+        <div class="arch-desc">Scapy packet capture + feature extraction</div>
+      </div>
+      <div class="arch-arrow"><div class="arrow-particle"></div></div>
+      <div class="arch-node" id="node-features">
+        <div class="arch-icon">📊</div>
+        <div class="arch-label">28 Flow<br>Features</div>
+        <div class="arch-desc">Statistical features per network flow</div>
+      </div>
+      <div class="arch-arrow"><div class="arrow-particle"></div></div>
+      <div class="arch-node" id="node-model">
+        <div class="arch-icon">🧠</div>
+        <div class="arch-label">DNN<br>Model</div>
+        <div class="arch-desc">SimpleDNN: 28→128→64→1</div>
+      </div>
+      <div class="arch-arrow"><div class="arrow-particle"></div></div>
+      <div class="arch-node" id="node-alert">
+        <div class="arch-icon">🚨</div>
+        <div class="arch-label">Detection<br>Alert</div>
+        <div class="arch-desc">Normal / Anomaly (threshold=0.7)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Feature Taxonomy -->
+  <section class="section" id="taxonomy">
+    <h2 class="section-title"><span class="section-num">02</span> 28-Feature Taxonomy</h2>
+    <div class="taxonomy-grid">
+      <!-- Category cards built by JS -->
+    </div>
+  </section>
+
+  <!-- Section 3: Live Extraction Simulation -->
+  <section class="section" id="simulation">
+    <h2 class="section-title"><span class="section-num">03</span> Live Feature Extraction Simulation</h2>
+    <div class="sim-controls">
+      <button class="btn btn-primary" id="btn-normal">▶ Normal Traffic</button>
+      <button class="btn btn-danger" id="btn-attack">⚡ Simulate Attack</button>
+      <button class="btn btn-secondary" id="btn-reset">↻ Reset</button>
+      <div class="sim-status" id="sim-status">IDLE</div>
+    </div>
+    <div class="sim-layout">
+      <div class="sim-panel packet-panel">
+        <h3>Raw Packet Stream</h3>
+        <div class="packet-stream" id="packet-stream"></div>
+      </div>
+      <div class="sim-panel extraction-panel">
+        <h3>Extracted Features (28-dim vector)</h3>
+        <div class="feature-bars" id="feature-bars"></div>
+      </div>
+      <div class="sim-panel result-panel">
+        <h3>Detection Output</h3>
+        <div class="detection-gauge" id="detection-gauge">
+          <svg viewBox="0 0 200 120" class="gauge-svg">
+            <path d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="#2a2a4a" stroke-width="12" stroke-linecap="round"/>
+            <path d="M20,100 A80,80 0 0,1 180,100" fill="none" stroke="url(#gaugeGrad)" stroke-width="12" stroke-linecap="round" id="gauge-fill" stroke-dasharray="0 251.2"/>
+            <defs><linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#2ed573"/><stop offset="50%" stop-color="#ffa502"/><stop offset="100%" stop-color="#ff4757"/>
+            </linearGradient></defs>
+          </svg>
+          <div class="gauge-value" id="gauge-value">0.00</div>
+          <div class="gauge-label" id="gauge-label">Anomaly Score</div>
+        </div>
+        <div class="detection-result" id="detection-result">Waiting...</div>
+        <div class="flow-info" id="flow-info"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: Feature Heatmap -->
+  <section class="section" id="heatmap">
+    <h2 class="section-title"><span class="section-num">04</span> Feature Distribution: Normal vs Attack</h2>
+    <div class="heatmap-container">
+      <canvas id="heatmap-canvas" width="900" height="400"></canvas>
+    </div>
+    <div class="heatmap-legend">
+      <span class="legend-item"><span class="legend-dot normal"></span> Normal Traffic</span>
+      <span class="legend-item"><span class="legend-dot attack"></span> Attack Traffic</span>
+    </div>
+  </section>
+
+  <!-- Section 5: Model Architecture -->
+  <section class="section" id="model-arch">
+    <h2 class="section-title"><span class="section-num">05</span> DNN Model Architecture</h2>
+    <div class="model-visual">
+      <div class="layer" data-neurons="28">
+        <div class="layer-label">Input Layer<br><span>28 features</span></div>
+        <div class="neurons" id="input-neurons"></div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer" data-neurons="8">
+        <div class="layer-label">Hidden Layer 1<br><span>128 neurons + ReLU</span></div>
+        <div class="neurons" id="h1-neurons"></div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer" data-neurons="4">
+        <div class="layer-label">Hidden Layer 2<br><span>64 neurons + ReLU</span></div>
+        <div class="neurons" id="h2-neurons"></div>
+      </div>
+      <div class="layer-connector"></div>
+      <div class="layer" data-neurons="1">
+        <div class="layer-label">Output<br><span>Sigmoid → [0,1]</span></div>
+        <div class="neurons" id="out-neurons"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Real-Time Anomaly Detection System — Feature Extraction Visualization</p>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

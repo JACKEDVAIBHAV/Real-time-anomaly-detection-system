@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raspberry Pi Security Monitor</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 8px 20px;
+            background: rgba(0, 255, 136, 0.2);
+            border: 2px solid #00ff88;
+            border-radius: 20px;
+            font-weight: bold;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .card-title {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            color: #00d4ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .metric {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 10px 0;
+            background: linear-gradient(45deg, #fff, #00d4ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .metric-label {
+            font-size: 0.9em;
+            opacity: 0.7;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            margin-top: 15px;
+        }
+
+        .alerts-container {
+            grid-column: 1 / -1;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .alert-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            border-left: 4px solid;
+            animation: slideIn 0.3s;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .alert-critical { border-left-color: #ff0055; background: rgba(255, 0, 85, 0.1); }
+        .alert-high { border-left-color: #ff6b00; background: rgba(255, 107, 0, 0.1); }
+        .alert-medium { border-left-color: #ffd000; background: rgba(255, 208, 0, 0.1); }
+        .alert-low { border-left-color: #00d4ff; background: rgba(0, 212, 255, 0.1); }
+
+        .alert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .alert-type {
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.9em;
+        }
+
+        .alert-time {
+            font-size: 0.85em;
+            opacity: 0.7;
+        }
+
+        .alert-message {
+            font-size: 0.95em;
+            line-height: 1.5;
+        }
+
+        .icon {
+            font-size: 1.5em;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.5);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.8);
+        }
+
+        .no-alerts {
+            text-align: center;
+            padding: 40px;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛡️ Raspberry Pi Security Monitor</h1>
+            <div class="status" id="status">● MONITORING</div>
+        </header>
+
+        <div class="grid">
+            <!-- System Metrics -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">💻</span>
+                    CPU Usage
+                </div>
+                <div class="metric" id="cpu-metric">0%</div>
+                <div class="chart-container">
+                    <canvas id="cpuChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">🧠</span>
+                    Memory Usage
+                </div>
+                <div class="metric" id="memory-metric">0%</div>
+                <div class="chart-container">
+                    <canvas id="memoryChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">🔌</span>
+                    Network Connections
+                </div>
+                <div class="metric" id="connections-metric">0</div>
+                <div class="metric-label">Active connections</div>
+            </div>
+
+            <!-- Detection Stats -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">🔍</span>
+                    Flows Analyzed
+                </div>
+                <div class="metric" id="flows-metric">0</div>
+                <div class="metric-label">Network flows</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">⚠️</span>
+                    Total Alerts
+                </div>
+                <div class="metric" id="alerts-metric">0</div>
+                <div class="metric-label">Security alerts</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <span class="icon">⏱️</span>
+                    Uptime
+                </div>
+                <div class="metric" id="uptime-metric">0:00:00</div>
+                <div class="metric-label">System uptime</div>
+            </div>
+        </div>
+
+        <!-- Alerts Section -->
+        <div class="card alerts-container">
+            <div class="card-title">
+                <span class="icon">🚨</span>
+                Recent Security Alerts
+            </div>
+            <div id="alerts-list">
+                <div class="no-alerts">No alerts yet. System is monitoring...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Connect to WebSocket
+        const socket = io();
+
+        // Chart configurations
+        const chartConfig = {
+            type: 'line',
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                        ticks: { color: '#fff' }
+                    },
+                    x: {
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                        ticks: { color: '#fff' }
+                    }
+                }
+            }
+        };
+
+        // CPU Chart
+        const cpuChart = new Chart(document.getElementById('cpuChart'), {
+            ...chartConfig,
+            data: {
+                labels: [],
+                datasets: [{
+                    data: [],
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            }
+        });
+
+        // Memory Chart
+        const memoryChart = new Chart(document.getElementById('memoryChart'), {
+            ...chartConfig,
+            data: {
+                labels: [],
+                datasets: [{
+                    data: [],
+                    borderColor: '#00ff88',
+                    backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            }
+        });
+
+        // Update charts
+        function updateChart(chart, value) {
+            const now = new Date().toLocaleTimeString();
+            chart.data.labels.push(now);
+            chart.data.datasets[0].data.push(value);
+            
+            if (chart.data.labels.length > 20) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+            
+            chart.update('none');
+        }
+
+        // Socket event handlers
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            document.getElementById('status').textContent = '● CONNECTED';
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('status').textContent = '● DISCONNECTED';
+        });
+
+        socket.on('update_metrics', (data) => {
+            const metrics = data.metrics || {};
+            const stats = data.stats || {};
+            
+            // Update metrics
+            if (metrics.cpu_percent !== undefined) {
+                document.getElementById('cpu-metric').textContent = metrics.cpu_percent.toFixed(1) + '%';
+                updateChart(cpuChart, metrics.cpu_percent);
+            }
+            
+            if (metrics.memory_percent !== undefined) {
+                document.getElementById('memory-metric').textContent = metrics.memory_percent.toFixed(1) + '%';
+                updateChart(memoryChart, metrics.memory_percent);
+            }
+            
+            if (metrics.network_connections !== undefined) {
+                document.getElementById('connections-metric').textContent = metrics.network_connections;
+            }
+            
+            if (data.flow_count !== undefined) {
+                document.getElementById('flows-metric').textContent = stats.flows_analyzed || 0;
+            }
+            
+            if (stats.alerts_generated !== undefined) {
+                document.getElementById('alerts-metric').textContent = stats.alerts_generated;
+            }
+        });
+
+        socket.on('update_stats', (stats) => {
+            if (stats.uptime !== undefined) {
+                const hours = Math.floor(stats.uptime / 3600);
+                const minutes = Math.floor((stats.uptime % 3600) / 60);
+                const seconds = Math.floor(stats.uptime % 60);
+                document.getElementById('uptime-metric').textContent = 
+                    `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+        });
+
+        socket.on('new_alert', (alert) => {
+            addAlert(alert);
+        });
+
+        function addAlert(alert) {
+            const alertsList = document.getElementById('alerts-list');
+            
+            // Remove "no alerts" message
+            if (alertsList.querySelector('.no-alerts')) {
+                alertsList.innerHTML = '';
+            }
+            
+            const severity = alert.severity || 'low';
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert-item alert-${severity}`;
+            
+            const timestamp = new Date(alert.timestamp * 1000).toLocaleTimeString();
+            
+            alertDiv.innerHTML = `
+                <div class="alert-header">
+                    <span class="alert-type">${alert.type || 'Unknown'}</span>
+                    <span class="alert-time">${timestamp}</span>
+                </div>
+                <div class="alert-message">${alert.message || 'No message'}</div>
+            `;
+            
+            alertsList.insertBefore(alertDiv, alertsList.firstChild);
+            
+            // Keep only last 50 alerts
+            while (alertsList.children.length > 50) {
+                alertsList.removeChild(alertsList.lastChild);
+            }
+        }
+
+        // Request initial alerts
+        socket.emit('request_alerts', { count: 20 });
+        
+        socket.on('alerts_history', (data) => {
+            data.alerts.reverse().forEach(alert => addAlert(alert));
+        });
+    </script>
+</body>
+</html>

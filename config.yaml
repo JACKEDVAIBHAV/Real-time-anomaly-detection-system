@@ -1,0 +1,71 @@
+# Real-Time Attack Detection System Configuration
+
+# Raspberry Pi Settings
+raspberry_pi:
+  host: "raspberrypi"  # Raspberry Pi hostname (or use IP address)
+  username: "pi"
+  password: "raspberry"
+  network_interface: "eth0"  # Change to wlan0 for WiFi
+  monitoring_interval: 1  # seconds between metric collections
+
+# Laptop Server Settings
+server:
+  host: "0.0.0.0"  # Listen on all interfaces (auto-detected)
+  port: 5555
+  dashboard_port: 8080
+  websocket_port: 8081
+
+# Detection Settings
+detection:
+  model_path: "trained_model.pth"  # Place trained model at project root
+  threshold: 0.7  # Anomaly score threshold (0-1)
+  batch_size: 10  # Number of samples to batch before inference
+  
+# Alert Settings
+alerts:
+  enable_console: true
+  enable_email: false
+  email_to: "your-email@example.com"
+  email_from: "alerts@detection-system.local"
+  smtp_server: "smtp.gmail.com"
+  smtp_port: 587
+  
+# Feature Extraction
+features:
+  # Match the features from your training dataset
+  packet_features:
+    - flow_duration
+    - total_fwd_packets
+    - total_bwd_packets
+    - total_length_fwd_packets
+    - total_length_bwd_packets
+    - fwd_packet_length_max
+    - fwd_packet_length_min
+    - fwd_packet_length_mean
+    - bwd_packet_length_max
+    - bwd_packet_length_min
+    - bwd_packet_length_mean
+    - flow_bytes_per_sec
+    - flow_packets_per_sec
+    - flow_iat_mean
+    - flow_iat_std
+    - fwd_iat_total
+    - fwd_iat_mean
+    - bwd_iat_total
+    - bwd_iat_mean
+    - psh_flag_count
+    - syn_flag_count
+    - rst_flag_count
+    - ack_flag_count
+    - urg_flag_count
+    - down_up_ratio
+    - avg_packet_size
+    - fwd_header_length
+    - bwd_header_length
+    
+# Logging
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  file: "detection.log"
+  max_size_mb: 100
+  backup_count: 5

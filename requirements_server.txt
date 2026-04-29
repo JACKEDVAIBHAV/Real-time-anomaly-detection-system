@@ -1,0 +1,7 @@
+torch
+numpy
+pyyaml
+flask
+flask-socketio
+paramiko
+scp
